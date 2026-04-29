@@ -20,7 +20,7 @@ export default function Home() {
     "ARKK",
   ]);
   const [input, setInput] = useState("");
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   // ✅ FETCH DATA + AUTO REFRESH
   useEffect(() => {
