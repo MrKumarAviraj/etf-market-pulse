@@ -33,19 +33,22 @@ export default function Home() {
   }, [symbols]);
 
   // ✅ SORTING MUST BE HERE (inside component)
-  const sortedETFs = [...etfs].sort((a, b) => {
-    const trendScore = {
-      "Strong Uptrend": 3,
-      "Sideways": 2,
-      "Downtrend": 1,
-    };
+const sortedETFs = [...etfs].sort((a, b) => {
+  const trendScore = {
+    "Strong Uptrend": 3,
+    "Sideways": 2,
+    "Downtrend": 1,
+  };
 
-    if (trendScore[b.trend] !== trendScore[a.trend]) {
-      return trendScore[b.trend] - trendScore[a.trend];
-    }
+  const trendA = trendScore[a.trend] || 0;
+  const trendB = trendScore[b.trend] || 0;
 
-    return parseFloat(b.rs) - parseFloat(a.rs);
-  });
+  if (trendB !== trendA) {
+    return trendB - trendA;
+  }
+
+  return parseFloat(b.rs) - parseFloat(a.rs);
+});
 
   // ✅ REMOVE FUNCTION
   const removeETF = (symbol) => {
