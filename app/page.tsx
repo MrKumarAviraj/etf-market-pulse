@@ -21,31 +21,51 @@ export default function Home() {
   ]);
   const [input, setInput] = useState("");
 
+  const [lastUpdated, setLastUpdated] = useState(null);
+  setLastUpdated(new Date().toLocaleTimeString());
+  <p className="text-xs text-gray-400 mb-2">
+    Last updated: {lastUpdated || "Loading..."}
+  </p>
+
   // ✅ FETCH DATA
-  useEffect(() => {
-    async function fetchData() {
+useEffect(() => {
+  async function fetchData() {
+    try {
       const res = await fetch(`/api/etf?symbols=${symbols.join(",")}`);
       const data = await res.json();
       setEtfs(data);
+    } catch (err) {
+      console.error("Fetch error:", err);
     }
+  }
 
-    fetchData();
-  }, [symbols]);
+  // Initial fetch
+  fetchData();
+
+  // 🔁 Auto refresh every 30 seconds
+  const interval = setInterval(fetchData, 30000);
+
+  // 🧹 Cleanup (VERY IMPORTANT)
+  return () => clearInterval(interval);
+}, [symbols]);
 
   // ✅ SORTING MUST BE HERE (inside component)
-  const sortedETFs = [...etfs].sort((a, b) => {
-    const trendScore = {
-      "Strong Uptrend": 3,
-      "Sideways": 2,
-      "Downtrend": 1,
-    };
+const sortedETFs = [...etfs].sort((a, b) => {
+  const trendScore = {
+    "Strong Uptrend": 3,
+    "Sideways": 2,
+    "Downtrend": 1,
+  };
 
-    if (trendScore[b.trend] !== trendScore[a.trend]) {
-      return trendScore[b.trend] - trendScore[a.trend];
-    }
+  const trendA = trendScore[a.trend] || 0;
+  const trendB = trendScore[b.trend] || 0;
 
-    return parseFloat(b.rs) - parseFloat(a.rs);
-  });
+  if (trendB !== trendA) {
+    return trendB - trendA;
+  }
+
+  return parseFloat(b.rs) - parseFloat(a.rs);
+});
 
   // ✅ REMOVE FUNCTION
   const removeETF = (symbol) => {
