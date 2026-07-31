@@ -5,25 +5,32 @@ import MarketPulse from "./components/MarketPulse";
 import ETFCard from "./components/ETFCard";
 import InsightBox from "./components/InsightBox";
 
-// 1. Define the structure of your data
 interface ETFData {
   symbol: string;
   trend: "Strong Uptrend" | "Sideways" | "Downtrend" | string;
   rs: string;
-  [key: string]: any; // Allows for other properties your API might send
+  [key: string]: any; 
 }
 
 export default function Home() {
-  // 2. Tell the state to expect an array of ETFData
   const [etfs, setEtfs] = useState<ETFData[]>([]);
-  const [symbols, setSymbols] = useState([
+  const [symbols, setSymbols] = useState<string[]>([
     "SPY", "QQQ", "XLK", "XLE", "XLF", "XLV", "TLT", "GLD", "EEM", "ARKK",
   ]);
   const [input, setInput] = useState("");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
+  // 1. HYDRATION: Check localStorage on the first client render
+  useEffect(() => {
+    const savedSymbols = localStorage.getItem("savedETFs");
+    if (savedSymbols) {
+      setSymbols(JSON.parse(savedSymbols));
+    }
+  }, []);
+
   useEffect(() => {
     async function fetchData() {
+      if (symbols.length === 0) return; // Guard clause to prevent crashing if list is empty
       try {
         const res = await fetch(`/api/etf?symbols=${symbols.join(",")}`);
         const data = await res.json();
@@ -38,16 +45,13 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [symbols]);
 
-  // 3. The Sorting Logic (Fixed)
   const sortedETFs = [...etfs].sort((a, b) => {
-    // Mapping the score with an explicit type
     const trendScore: Record<string, number> = {
       "Strong Uptrend": 3,
       "Sideways": 2,
       "Downtrend": 1,
     };
 
-    // Use type assertion to tell TS 'a.trend' is a valid key
     const trendA = trendScore[a.trend as keyof typeof trendScore] || 0;
     const trendB = trendScore[b.trend as keyof typeof trendScore] || 0;
 
@@ -58,8 +62,11 @@ export default function Home() {
     return parseFloat(b.rs) - parseFloat(a.rs);
   });
 
+  // 2. REMOVE LOGIC: Update state and localStorage simultaneously
   const removeETF = (symbol: string) => {
-    setSymbols(symbols.filter((s) => s !== symbol));
+    const updatedSymbols = symbols.filter((s) => s !== symbol);
+    setSymbols(updatedSymbols);
+    localStorage.setItem("savedETFs", JSON.stringify(updatedSymbols));
   };
 
   return (
@@ -83,7 +90,10 @@ export default function Home() {
         <button
           onClick={() => {
             if (input && !symbols.includes(input)) {
-              setSymbols([...symbols, input]);
+              // 3. ADD LOGIC: Update state and localStorage simultaneously
+              const updatedSymbols = [...symbols, input];
+              setSymbols(updatedSymbols);
+              localStorage.setItem("savedETFs", JSON.stringify(updatedSymbols));
               setInput("");
             }
           }}
