@@ -14,23 +14,30 @@ interface ETFData {
 
 export default function Home() {
   const [etfs, setEtfs] = useState<ETFData[]>([]);
-  const [symbols, setSymbols] = useState<string[]>([
-    "SPY", "QQQ", "XLK", "XLE", "XLF", "XLV", "TLT", "GLD", "EEM", "ARKK",
-  ]);
+  // 1. Start completely empty to prevent server-side mismatches
+  const [symbols, setSymbols] = useState<string[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false); 
   const [input, setInput] = useState("");
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
-  // 1. HYDRATION: Check localStorage on the first client render
+  // 2. Hydration: Lock down the state until localStorage is read
   useEffect(() => {
     const savedSymbols = localStorage.getItem("savedETFs");
     if (savedSymbols) {
       setSymbols(JSON.parse(savedSymbols));
+    } else {
+      const defaults = ["SPY", "QQQ", "XLK", "XLE", "XLF", "XLV", "TLT", "GLD", "EEM", "ARKK"];
+      setSymbols(defaults);
+      localStorage.setItem("savedETFs", JSON.stringify(defaults)); // Force defaults into memory
     }
+    setIsLoaded(true); // Green light
   }, []);
 
+  // 3. Block the fetch function if isLoaded is false
   useEffect(() => {
     async function fetchData() {
-      if (symbols.length === 0) return; // Guard clause to prevent crashing if list is empty
+      if (!isLoaded || symbols.length === 0) return; 
+      
       try {
         const res = await fetch(`/api/etf?symbols=${symbols.join(",")}`);
         const data = await res.json();
@@ -43,7 +50,7 @@ export default function Home() {
     fetchData();
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
-  }, [symbols]);
+  }, [symbols, isLoaded]); // Added isLoaded as a dependency
 
   const sortedETFs = [...etfs].sort((a, b) => {
     const trendScore: Record<string, number> = {
@@ -62,19 +69,21 @@ export default function Home() {
     return parseFloat(b.rs) - parseFloat(a.rs);
   });
 
-  // 2. REMOVE LOGIC: Update state and localStorage simultaneously
   const removeETF = (symbol: string) => {
     const updatedSymbols = symbols.filter((s) => s !== symbol);
     setSymbols(updatedSymbols);
     localStorage.setItem("savedETFs", JSON.stringify(updatedSymbols));
   };
 
+  // Prevent UI flashing before data is ready
+  if (!isLoaded) return <div className="p-6 text-white bg-gray-900 min-h-screen">Loading dashboard...</div>;
+
   return (
     <main className="min-h-screen bg-gray-900 text-white p-6 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold mb-4">ETF Market Pulse</h1>
 
       <p className="text-xs text-gray-400 mb-4">
-        Last updated: {lastUpdated || "Loading..."}
+        Last updated: {lastUpdated || "Fetching data..."}
       </p>
 
       <MarketPulse etfs={etfs} />
@@ -90,7 +99,6 @@ export default function Home() {
         <button
           onClick={() => {
             if (input && !symbols.includes(input)) {
-              // 3. ADD LOGIC: Update state and localStorage simultaneously
               const updatedSymbols = [...symbols, input];
               setSymbols(updatedSymbols);
               localStorage.setItem("savedETFs", JSON.stringify(updatedSymbols));
